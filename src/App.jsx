@@ -4,7 +4,6 @@ import { Toaster } from 'sonner';
 import { getProfile, logout as logoutRequest } from './services/authService.js';
 import { TOKEN_STORAGE_KEY } from './services/api.js';
 import MainLayout from './components/layout/MainLayout.jsx';
-import Home from './pages/Home/Home.jsx';
 import Catalog from './pages/Catalog/Catalog.jsx';
 import Product from './pages/Product/Product.jsx';
 import Designer from './pages/Designer/Designer.jsx';
@@ -25,11 +24,9 @@ function Page({ component: Component, kind, value }) {
   return <Component {...pageProps} />;
 }
 
-function RootRoute({ sessionStatus, sessionError, retrySession }) {
-  const data = useOutletContext();
-
+function RootRoute({ user, sessionStatus, sessionError, retrySession }) {
   if (sessionStatus === 'checking') {
-    return <div className="p-8 text-center text-sm text-zinc-600">Checking your session...</div>;
+    return <div className="flex min-h-screen items-center justify-center bg-stone-100 p-8 text-center text-sm text-zinc-600">Checking your session...</div>;
   }
   if (sessionStatus === 'unavailable') {
     return (
@@ -43,9 +40,9 @@ function RootRoute({ sessionStatus, sessionError, retrySession }) {
     );
   }
   if (sessionStatus === 'authenticated') {
-    return <Navigate to={data.user?.role === 'admin' ? '/admin/dashboard' : '/dashboard'} replace />;
+    return <Navigate to={user?.role === 'admin' ? '/admin/dashboard' : '/dashboard'} replace />;
   }
-  return <Home {...data} />;
+  return <Navigate to="/login" replace />;
 }
 
 function ProtectedRoute({ user, sessionStatus, sessionError, retrySession, role }) {
@@ -88,6 +85,16 @@ function GuestRoute({ user, sessionStatus, sessionError, retrySession, onLogin, 
     return <Navigate to={user.role === 'admin' ? '/admin/dashboard' : '/dashboard'} replace />;
   }
   return <Login onLogin={onLogin} audience={audience} />;
+}
+
+function SignupRoute({ user, sessionStatus }) {
+  if (sessionStatus === 'checking') {
+    return <div className="flex min-h-screen items-center justify-center bg-stone-100 p-8 text-center text-sm text-zinc-600">Checking your session...</div>;
+  }
+  if (user && sessionStatus === 'authenticated') {
+    return <Navigate to={user.role === 'admin' ? '/admin/dashboard' : '/dashboard'} replace />;
+  }
+  return <Signup />;
 }
 
 export default function App() {
@@ -133,22 +140,50 @@ export default function App() {
     return () => controller.abort();
   }, [sessionRetry]);
 
+  useEffect(() => {
+    const revalidateSession = () => {
+      setUser(null);
+      setSessionError('');
+      setSessionStatus(localStorage.getItem(TOKEN_STORAGE_KEY) ? 'checking' : 'anonymous');
+      setSessionRetry(value => value + 1);
+    };
+    const handlePageShow = event => {
+      if (event.persisted) revalidateSession();
+    };
+    const handleUnauthorized = () => {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      setUser(null);
+      setSessionError('');
+      setSessionStatus('anonymous');
+    };
+
+    window.addEventListener('pageshow', handlePageShow);
+    window.addEventListener('popstate', revalidateSession);
+    window.addEventListener('digital-heroes:unauthorized', handleUnauthorized);
+    return () => {
+      window.removeEventListener('pageshow', handlePageShow);
+      window.removeEventListener('popstate', revalidateSession);
+      window.removeEventListener('digital-heroes:unauthorized', handleUnauthorized);
+    };
+  }, []);
+
   const handleLogin = authenticatedUser => {
     setUser(authenticatedUser);
     setSessionError('');
     setSessionStatus('authenticated');
   };
 
-  const logout = async () => {
-    try {
-      if (localStorage.getItem(TOKEN_STORAGE_KEY)) await logoutRequest();
-    } catch {
-    } finally {
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
-      setUser(null);
-      setSessionError('');
-      setSessionStatus('anonymous');
-    }
+  const logout = () => {
+    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+    const logoutRequestPromise = token
+      ? logoutRequest({ headers: { Authorization: `Bearer ${token}` } }).catch(() => {})
+      : Promise.resolve();
+
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    setUser(null);
+    setSessionError('');
+    setSessionStatus('anonymous');
+    return logoutRequestPromise;
   };
 
   return (
@@ -157,10 +192,10 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<GuestRoute user={user} sessionStatus={sessionStatus} sessionError={sessionError} retrySession={() => setSessionRetry(value => value + 1)} onLogin={handleLogin} audience="customer" />} />
         <Route path="/admin/login" element={<GuestRoute user={user} sessionStatus={sessionStatus} sessionError={sessionError} retrySession={() => setSessionRetry(value => value + 1)} onLogin={handleLogin} audience="admin" />} />
-        <Route path="/signup" element={<Signup />} />
+        <Route path="/signup" element={<SignupRoute user={user} sessionStatus={sessionStatus} />} />
+        <Route path="/" element={<RootRoute user={user} sessionStatus={sessionStatus} sessionError={sessionError} retrySession={() => setSessionRetry(value => value + 1)} />} />
 
         <Route element={<MainLayout user={user} logout={logout} />}>
-          <Route path="/" element={<RootRoute sessionStatus={sessionStatus} sessionError={sessionError} retrySession={() => setSessionRetry(value => value + 1)} />} />
           <Route path="/catalog" element={<Page component={Catalog} />} />
           <Route path="/product/:id" element={<Page component={Product} kind="product" />} />
           <Route path="/gallery" element={<Page component={Gallery} />} />

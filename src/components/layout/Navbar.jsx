@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, LogIn, LogOut, Menu, User, X } from 'lucide-react';
+import { LayoutDashboard, LogOut, Menu, User, X } from 'lucide-react';
 
 export default function Navbar({ user, logout }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -12,8 +12,10 @@ export default function Navbar({ user, logout }) {
     { path: '/designer', label: 'Web-to-Print CAD', badge: 'CAD' },
     { path: '/gallery', label: 'Press Archive' },
   ];
-  const endSession = async () => {
-    try { await logout(); } finally { navigate('/'); setMobileMenuOpen(false); }
+  const endSession = () => {
+    void logout();
+    navigate('/login', { replace: true });
+    setMobileMenuOpen(false);
   };
 
   const accountLinks = user?.role === 'customer'
@@ -38,10 +40,7 @@ export default function Navbar({ user, logout }) {
           </nav>
           <div className="hidden md:flex items-center gap-2.5">
             {accountLinks.map(({ path, label, icon: Icon }) => <Link key={path} to={path} className="px-3.5 py-2 rounded-md text-xs font-mono uppercase tracking-wider border bg-zinc-900 text-zinc-200 border-zinc-700 hover:border-zinc-500 transition-all flex items-center gap-2"><Icon className="w-3.5 h-3.5 text-amber-500" />{label}</Link>)}
-            {user ? <button onClick={endSession} className="px-3.5 py-2 rounded-md text-xs font-mono uppercase tracking-wider border bg-zinc-900 text-zinc-200 border-zinc-700 hover:border-zinc-500 flex items-center gap-2"><LogOut className="w-3.5 h-3.5" />Logout</button> : <>
-              <Link to="/login" className="px-3.5 py-2 rounded-md text-xs font-mono uppercase tracking-wider border border-zinc-700 text-zinc-200 hover:bg-zinc-900 flex items-center gap-2"><LogIn className="w-3.5 h-3.5" />Login</Link>
-              <Link to="/signup" className="px-3.5 py-2 rounded-md text-xs font-mono uppercase tracking-wider bg-amber-500 text-zinc-950 font-bold">Signup</Link>
-            </>}
+            {user ? <button onClick={endSession} className="px-3.5 py-2 rounded-md text-xs font-mono uppercase tracking-wider border bg-zinc-900 text-zinc-200 border-zinc-700 hover:border-zinc-500 flex items-center gap-2"><LogOut className="w-3.5 h-3.5" />Logout</button> : <Link to="/login" className="px-3.5 py-2 rounded-md text-xs font-mono uppercase tracking-wider border border-zinc-700 text-zinc-200 hover:bg-zinc-900">Login</Link>}
           </div>
           <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="block lg:hidden p-2 rounded-md text-zinc-300 hover:bg-zinc-800">{mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}</button>
         </div>
@@ -49,7 +48,7 @@ export default function Navbar({ user, logout }) {
       {mobileMenuOpen && <div className="lg:hidden bg-zinc-900 border-b border-zinc-800 px-4 pt-2 pb-5 space-y-2">
         {navLinks.map(item => <Link key={item.path} to={item.path} onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2.5 rounded-md text-sm text-zinc-300">{item.label}</Link>)}
         {accountLinks.map(({ path, label }) => <Link key={path} to={path} onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2.5 rounded-md text-sm text-amber-400">{label}</Link>)}
-        {user ? <button onClick={endSession} className="w-full px-3 py-2.5 text-left text-sm text-zinc-200">Logout</button> : <div className="flex gap-3 px-3 py-2"><Link to="/login" onClick={() => setMobileMenuOpen(false)} className="text-zinc-200">Login</Link><Link to="/signup" onClick={() => setMobileMenuOpen(false)} className="text-amber-400">Signup</Link></div>}
+        {user ? <button onClick={endSession} className="w-full px-3 py-2.5 text-left text-sm text-zinc-200">Logout</button> : <Link to="/login" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2.5 text-sm text-zinc-200">Login</Link>}
       </div>}
     </header>
   );

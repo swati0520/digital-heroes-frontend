@@ -3,9 +3,9 @@ import { useNavigate } from 'react-router-dom';
 
 export default function AdminTopbar({ user, logout }) {
   const navigate = useNavigate();
-  const handleLogout = async () => {
-    await logout();
-    navigate('/', { replace: true });
+  const handleLogout = () => {
+    void logout();
+    navigate('/login', { replace: true });
   };
 
   return (

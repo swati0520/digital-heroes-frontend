@@ -11,4 +11,15 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const isLoginRequest = error.config?.url?.includes('/auth/login');
+    if (error.response?.status === 401 && !isLoginRequest && window.localStorage.getItem(TOKEN_STORAGE_KEY)) {
+      window.dispatchEvent(new Event('digital-heroes:unauthorized'));
+    }
+    return Promise.reject(error);
+  }
+);
+
 export default api;
