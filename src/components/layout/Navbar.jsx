@@ -7,7 +7,7 @@ export default function Navbar({ user, logout }) {
   const navigate = useNavigate();
   const location = useLocation();
   const navLinks = [
-    { path: '/', label: 'Studio Overview' },
+    { path: '/', label: 'Home' },
     { path: '/catalog', label: 'Product Catalog' },
     { path: '/designer', label: 'Web-to-Print CAD', badge: 'CAD' },
     { path: '/gallery', label: 'Press Archive' },
