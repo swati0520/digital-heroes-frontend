@@ -50,6 +50,7 @@ const Admin = ({content, orders = [], usersList = [], divisionsState = [], dataS
             orders={orders}
             dataStatus={dataStatus}
             updateOrderStage={updateOrderStage}
+            onOpenFiles={() => changeSection('files')}
           />
         );
       case 'proofs':

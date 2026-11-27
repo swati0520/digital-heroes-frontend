@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Eye, FileCheck2, Plus, Trash2, X } from 'lucide-react';
-import { createProof, deleteProof, getProofById, getProofs, updateProof } from '../../../services/proofService.js';
+import { Check, Download, Eye, FileCheck2, Plus, Trash2, X } from 'lucide-react';
+import { createProof, deleteProof, downloadProofFile, getProofById, getProofs, updateProof } from '../../../services/proofService.js';
 import { EmptyState, Modal, PageHeading, StatCard, StatusBadge, formatDate } from './AdminUi.jsx';
 
 const inputClass = 'w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-amber-600';
@@ -22,6 +22,7 @@ const ProofManagement = ({ user, showToast }) => {
   const [actionError, setActionError] = useState('');
   const [busy, setBusy] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
+  const [proofDownloading, setProofDownloading] = useState(false);
 
   const loadProofs = useCallback(async signal => {
     setLoadStatus('loading');
@@ -141,6 +142,31 @@ const ProofManagement = ({ user, showToast }) => {
   };
 
   const closeDialog = () => { if (!busy) { setDialog(''); setActionError(''); } };
+  const handleProofDownload = async () => {
+    const id = proofId(activeProof);
+    if (!id || proofDownloading) return;
+    setProofDownloading(true);
+    setDetailsError('');
+    try {
+      const result = await downloadProofFile(id);
+      if (!(result?.blob instanceof Blob) || !result.blob.size) throw new Error('The server did not return a proof file.');
+      const objectUrl = URL.createObjectURL(result.blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = result.contentDisposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1] ? decodeURIComponent(result.contentDisposition.match(/filename\*=UTF-8''([^;]+)/i)[1]) : `Proof-${id}.bin`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      showToast?.('Proof file downloaded.', 'success');
+    } catch (error) {
+      const message = error.response?.data?.message || error.message || 'Unable to download proof file.';
+      setDetailsError(message);
+      showToast?.(message, 'error');
+    } finally {
+      setProofDownloading(false);
+    }
+  };
   const tableCell = 'px-4 py-3.5 text-sm text-zinc-700';
 
   return <div className="space-y-6">
@@ -159,7 +185,7 @@ const ProofManagement = ({ user, showToast }) => {
       {detailsStatus === 'loading' && <p role="status" className="mb-4 text-sm text-zinc-500">Loading proof details…</p>}
       {detailsStatus === 'error' && <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700"><p>{detailsError}</p><button type="button" onClick={() => openDetails(activeProof)} className="mt-2 underline">Retry</button></div>}
       <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">{[['Customer', customerRef(activeProof)], ['Version', activeProof.version], ['Submitted', formatDate(activeProof.createdAt)], ['Status', activeProof.status], ['Customer comment', activeProof.customerComment], ['Order ID', orderRef(activeProof)]].map(([label, value]) => <div key={label}><dt className="text-xs font-mono uppercase text-zinc-500">{label}</dt><dd className="mt-1 break-words font-semibold text-zinc-900">{value || '—'}</dd></div>)}</dl>
-      {activeProof.fileUrl && <a href={activeProof.fileUrl} target="_blank" rel="noreferrer" className="mt-5 inline-block text-sm font-bold text-amber-700 underline">Open proof file</a>}
+      {activeProof.fileUrl && <button type="button" onClick={handleProofDownload} disabled={proofDownloading} className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-amber-700 underline disabled:opacity-50"><Download className="h-4 w-4" />{proofDownloading ? 'Downloading proof…' : 'Download proof file'}</button>}
     </Modal>}
 
     {dialog === 'create' && <Modal title="Create Proof" onClose={closeDialog}><form onSubmit={event => { event.preventDefault(); setActionError(''); setDialog('confirm-create'); }} className="space-y-4"><label className="block text-xs font-mono uppercase text-zinc-600">Order ID<input required className={`${inputClass} mt-1 normal-case`} value={createValues.orderId} onChange={event => setCreateValues(current => ({ ...current, orderId: event.target.value }))} /></label><label className="block text-xs font-mono uppercase text-zinc-600">Version<input required type="number" min="1" step="1" className={`${inputClass} mt-1`} value={createValues.version} onChange={event => setCreateValues(current => ({ ...current, version: event.target.value }))} /></label><label className="block text-xs font-mono uppercase text-zinc-600">Proof File URL<input required type="text" className={`${inputClass} mt-1 normal-case`} value={createValues.fileUrl} onChange={event => setCreateValues(current => ({ ...current, fileUrl: event.target.value }))} /></label>{actionError && <p role="alert" className="text-sm text-red-700">{actionError}</p>}<p className="text-xs text-zinc-500">The order must exist, and its customer is assigned to the proof by the backend.</p><div className="flex justify-end gap-2"><button type="button" onClick={closeDialog} className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-bold">Cancel</button><button className="rounded-lg bg-zinc-950 px-4 py-2 text-xs font-bold text-amber-400">Review Proof</button></div></form></Modal>}

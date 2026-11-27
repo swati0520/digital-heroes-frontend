@@ -7,13 +7,13 @@ export const createInvoice = async (data) => {
   return response.data;
 };
 
-// Get all invoices (Admin)
+// Authenticated users receive their own invoices; admins receive all invoices.
 export const getInvoices = async ({ signal } = {}) => {
   const response = await api.get("/invoices/get", { signal });
   return response.data;
 };
 
-// Get invoice by ID
+// Get one invoice; the backend scopes customer requests to the owner.
 export const getInvoiceById = async (id, { signal } = {}) => {
   const response = await api.get(
     `/invoices/getInvoiceById/${encodeURIComponent(id)}`,

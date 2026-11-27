@@ -256,7 +256,7 @@ const Customer = ({content, products = EMPTY_LIST, productsStatus, user = {}, na
     const orderId = recordId(order);
     if (!orderId || busyPaymentId) return;
     if (!import.meta.env.DEV) {
-      showToast('Payment is unavailable because no live payment gateway is configured.', 'warning');
+      showToast('Mock payments are disabled in production and no live payment gateway is configured.', 'warning');
       return;
     }
     setBusyPaymentId(orderId);
@@ -271,7 +271,7 @@ const Customer = ({content, products = EMPTY_LIST, productsStatus, user = {}, na
       setPayments(current => current.map(item => recordId(item) === recordId(payment) ? payment : item));
       if (String(payment.status).toLowerCase() === 'success') {
         setOrders(current => current.map(item => recordId(item) === orderId ? { ...item, paymentStatus: 'paid' } : item));
-        showToast('Mock payment completed.', 'success');
+        showToast('Mock payment confirmed by the backend. No real charge was made.', 'success');
       } else {
         setOrders(current => current.map(item => recordId(item) === orderId ? { ...item, paymentStatus: payment.status || 'pending' } : item));
         showToast(`Mock payment was ${payment.status || 'not confirmed'}.`, 'error');
@@ -599,11 +599,12 @@ const Customer = ({content, products = EMPTY_LIST, productsStatus, user = {}, na
                   </div>
                   <button
                     onClick={() => order.paymentStatus === 'paid' ? handleReorder(order) : handlePayment(order)}
-                    disabled={busyPaymentId === recordId(order)}
+                    disabled={busyPaymentId === recordId(order) || (!import.meta.env.DEV && order.paymentStatus !== 'paid')}
+                    title={!import.meta.env.DEV && order.paymentStatus !== 'paid' ? 'Payments are unavailable in production because the backend mock flow is disabled and no gateway is configured.' : undefined}
                     className="px-4 py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-amber-400 font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition-colors disabled:opacity-50"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
-                    {busyPaymentId === recordId(order) ? 'Processing…' : order.paymentStatus === 'paid' ? text('customer.orders.reorder') : 'Pay now'}
+                    {busyPaymentId === recordId(order) ? 'Processing…' : order.paymentStatus === 'paid' ? text('customer.orders.reorder') : import.meta.env.DEV ? 'Mock pay' : 'Payment unavailable'}
                   </button>
                 </div>
               </div>

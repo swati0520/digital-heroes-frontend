@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ClipboardList, Eye, Plus, RefreshCw, Search, ShoppingBag } from 'lucide-react';
 import { getContentText } from '../../../services/siteContentApi.js';
-import { updateOrder } from '../../../services/orderService.js';
+import { updateAdminOrder, updateOrder } from '../../../services/orderService.js';
 import { getOrdersReport } from '../../../services/reportService.js';
 import { EmptyState, Modal, PageHeading, StatCard, StatusBadge, customerNameOf, formatAmount, formatDate, orderDateOf, orderIdOf, orderQuantityOf, orderStatusOf, orderTotalOf, paymentStatusOf } from './AdminUi.jsx';
 
@@ -22,6 +22,8 @@ const OrderManagement = ({ content, orders = [], usersList = [], divisionsState 
   const [detailsStatus, setDetailsStatus] = useState('idle');
   const [detailsError, setDetailsError] = useState('');
   const [editingStatus, setEditingStatus] = useState('');
+  const [savingStatus, setSavingStatus] = useState(false);
+  const [statusError, setStatusError] = useState('');
   const [customerId, setCustomerId] = useState('');
   const [shippingAddress, setShippingAddress] = useState('');
   const [notes, setNotes] = useState('');
@@ -128,11 +130,26 @@ const OrderManagement = ({ content, orders = [], usersList = [], divisionsState 
     setModal('');
   };
 
-  const saveStatus = event => {
+  const saveStatus = async event => {
     event.preventDefault();
-    setVisibleOrders(current => current.map(order => order === selectedOrder ? { ...order, orderStatus: editingStatus } : order));
-    showToast('Status changed for this session only; it has not been saved.', 'warning');
-    setModal('');
+    if (!selectedOrder) return;
+    setSavingStatus(true);
+    setStatusError('');
+    try {
+      const result = await updateAdminOrder(selectedOrder._id || selectedOrder.id, { orderStatus: editingStatus });
+      if (!result?.data) throw new Error('The updated order was not returned by the backend.');
+      const updated = { ...selectedOrder, ...result.data, customer: selectedOrder.customer, product: selectedOrder.product };
+      setVisibleOrders(current => current.map(order => orderIdOf(order) === orderIdOf(selectedOrder) ? updated : order));
+      setSelectedOrder(updated);
+      showToast?.('Order status updated.', 'success');
+      setModal('');
+    } catch (error) {
+      const message = requestError(error, 'Unable to update order status.');
+      setStatusError(message);
+      showToast?.(message, 'error');
+    } finally {
+      setSavingStatus(false);
+    }
   };
 
   const tableCell = 'px-4 py-3.5 align-middle text-sm text-zinc-700';
@@ -171,7 +188,7 @@ const OrderManagement = ({ content, orders = [], usersList = [], divisionsState 
                 const items = Array.isArray(order.items) ? order.items.map(item => item.product?.name || item.productName || item.name).filter(Boolean).join(', ') : order.product?.name || order.productName || order.division || '—';
                 return <tr key={order._id || order.id || id || index} className="hover:bg-stone-50"><td className={`${tableCell} font-mono font-bold text-zinc-950`}>{id}</td><td className={tableCell}><div className="font-semibold text-zinc-900">{customerNameOf(order)}</div>{order.customer?.email && <div className="text-xs text-zinc-400">{order.customer.email}</div>}</td><td className={tableCell}>{formatDate(orderDateOf(order))}</td><td className={`${tableCell} max-w-[220px] truncate`} title={items}>
                   {items}{orderQuantityOf(order) ? ` · ${orderQuantityOf(order)} pcs` : ''
-                  }</td><td className={`${tableCell} font-semibold text-zinc-950`}>{formatAmount(orderTotalOf(order), order?.pricing?.currency || order?.currency || currency)}</td><td className={tableCell}><StatusBadge value={paymentStatusOf(order)} /></td><td className={tableCell}><StatusBadge value={orderStatusOf(order)} /></td><td className={`${tableCell} text-right`}><div className="inline-flex gap-2"><button onClick={() => openDetails(order)} title="View order details" className="rounded-lg border border-zinc-200 p-2 text-zinc-600 hover:border-amber-400 hover:text-amber-700"><Eye className="h-4 w-4" /></button><button onClick={() => { setSelectedOrder(order); setEditingStatus(String(orderStatusOf(order) || 'pending').toLowerCase()); setModal('status'); }} className="rounded-lg bg-zinc-950 px-3 py-2 text-[11px] font-bold text-white hover:bg-zinc-800">Edit Status</button></div></td></tr>;
+                  }</td><td className={`${tableCell} font-semibold text-zinc-950`}>{formatAmount(orderTotalOf(order), order?.pricing?.currency || order?.currency || currency)}</td><td className={tableCell}><StatusBadge value={paymentStatusOf(order)} /></td><td className={tableCell}><StatusBadge value={orderStatusOf(order)} /></td><td className={`${tableCell} text-right`}><div className="inline-flex gap-2"><button onClick={() => openDetails(order)} title="View order details" className="rounded-lg border border-zinc-200 p-2 text-zinc-600 hover:border-amber-400 hover:text-amber-700"><Eye className="h-4 w-4" /></button><button onClick={() => { setSelectedOrder(order); setEditingStatus(String(orderStatusOf(order) || 'pending').toLowerCase()); setStatusError(''); setModal('status'); }} className="rounded-lg bg-zinc-950 px-3 py-2 text-[11px] font-bold text-white hover:bg-zinc-800">Edit Status</button></div></td></tr>;
               })}</tbody>
             </table>
           </div>
@@ -186,7 +203,7 @@ const OrderManagement = ({ content, orders = [], usersList = [], divisionsState 
         <div className="mt-5 flex justify-end"><button type="button" onClick={openNotesEditor} className="rounded-lg bg-zinc-950 px-4 py-2 text-xs font-bold text-amber-400">Edit Notes</button></div>
       </Modal>}
 
-      {modal === 'status' && selectedOrder && <Modal title="Edit Order Status" onClose={() => setModal('')}><form onSubmit={saveStatus} className="space-y-4"><label className="block text-sm font-semibold text-zinc-700">Order status<select className={`${inputClass} mt-1`} value={editingStatus} onChange={event => setEditingStatus(event.target.value)}>{ORDER_STATUSES.map(status => <option key={status} value={status}>{status}</option>)}</select></label><p className="text-xs text-amber-700">Changes are temporary and will not be saved to the backend.</p><div className="flex justify-end gap-2"><button type="button" onClick={() => setModal('')} className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-bold">Cancel</button><button className="rounded-lg bg-zinc-950 px-4 py-2 text-xs font-bold text-amber-400">Apply for this session</button></div></form></Modal>}
+      {modal === 'status' && selectedOrder && <Modal title="Edit Order Status" onClose={() => { if (!savingStatus) setModal(''); }}><form onSubmit={saveStatus} className="space-y-4"><label className="block text-sm font-semibold text-zinc-700">Order status<select disabled={savingStatus} className={`${inputClass} mt-1`} value={editingStatus} onChange={event => setEditingStatus(event.target.value)}>{ORDER_STATUSES.map(status => <option key={status} value={status}>{status}</option>)}</select></label><p className="text-xs text-zinc-500">The backend validates allowed status transitions.</p>{statusError && <p role="alert" className="text-sm text-red-700">{statusError}</p>}<div className="flex justify-end gap-2"><button type="button" disabled={savingStatus} onClick={() => setModal('')} className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-bold">Cancel</button><button disabled={savingStatus} className="rounded-lg bg-zinc-950 px-4 py-2 text-xs font-bold text-amber-400 disabled:opacity-50">{savingStatus ? 'Saving…' : 'Save Status'}</button></div></form></Modal>}
 
       {modal === 'notes' && selectedOrder && <Modal title="Update Order Notes" onClose={() => { if (!savingNotes) setModal('details'); }}><form onSubmit={saveNotes} className="space-y-4"><label className="block text-sm font-semibold text-zinc-700">Notes<textarea rows="4" value={notes} onChange={event => setNotes(event.target.value)} className={`${inputClass} mt-1`} /></label><p className="text-xs text-zinc-500">The backend update endpoint accepts notes only.</p>{notesError && <p role="alert" className="text-sm text-red-700">{notesError}</p>}<div className="flex justify-end gap-2"><button type="button" disabled={savingNotes} onClick={() => setModal('details')} className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-bold">Cancel</button><button disabled={savingNotes} className="rounded-lg bg-zinc-950 px-4 py-2 text-xs font-bold text-amber-400 disabled:opacity-50">{savingNotes ? 'Saving…' : 'Save Notes'}</button></div></form></Modal>}
 

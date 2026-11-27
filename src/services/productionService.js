@@ -38,14 +38,6 @@ export const uploadProductionFile = async (productionId, file) => {
   return response.data;
 };
 
-export const getProductionFiles = async (productionId, { signal } = {}) => {
-  const response = await api.get(
-    `/production/${encodeURIComponent(productionId)}/files`,
-    { signal }
-  );
-  return response.data;
-};
-
 export const downloadProductionFile = async (productionId, fileId) => {
   const response = await api.get(
     `/production/${encodeURIComponent(productionId)}/files/${encodeURIComponent(fileId)}/download`,
