@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { login as loginUser } from "../../services/authService.js";
 import { TOKEN_STORAGE_KEY } from "../../services/api.js";
 
 const Login = ({ onLogin, audience = "customer" }) => {
   const navigate = useNavigate();
-  const location = useLocation();
 
   const [form, setForm] = useState({
     email: "",
@@ -50,7 +49,7 @@ const Login = ({ onLogin, audience = "customer" }) => {
       onLogin(response.data);
 
       toast.success("Login successful.");
-      const destination = location.state?.from?.pathname || (audience === "admin" ? "/admin/dashboard" : "/dashboard");
+      const destination = response.data.role === "admin" ? "/admin/dashboard" : "/dashboard";
       navigate(destination, { replace: true });
     } catch (err) {
       const message = err.response?.data?.message || err.message;

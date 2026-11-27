@@ -25,6 +25,29 @@ function Page({ component: Component, kind, value }) {
   return <Component {...pageProps} />;
 }
 
+function RootRoute({ sessionStatus, sessionError, retrySession }) {
+  const data = useOutletContext();
+
+  if (sessionStatus === 'checking') {
+    return <div className="p-8 text-center text-sm text-zinc-600">Checking your session...</div>;
+  }
+  if (sessionStatus === 'unavailable') {
+    return (
+      <div className="p-8 text-center text-sm text-zinc-700" role="alert">
+        <p>We could not verify your session. Check your connection and try again.</p>
+        {sessionError && <p className="mt-2 text-xs text-zinc-500">{sessionError}</p>}
+        <button type="button" onClick={retrySession} className="mt-4 rounded bg-zinc-900 px-4 py-2 font-semibold text-white">
+          Retry session check
+        </button>
+      </div>
+    );
+  }
+  if (sessionStatus === 'authenticated') {
+    return <Navigate to={data.user?.role === 'admin' ? '/admin/dashboard' : '/dashboard'} replace />;
+  }
+  return <Home {...data} />;
+}
+
 function ProtectedRoute({ user, sessionStatus, sessionError, retrySession, role }) {
   const location = useLocation();
   const outletContext = useOutletContext();
@@ -137,7 +160,7 @@ export default function App() {
         <Route path="/signup" element={<Signup />} />
 
         <Route element={<MainLayout user={user} logout={logout} />}>
-          <Route path="/" element={<Page component={Home} />} />
+          <Route path="/" element={<RootRoute sessionStatus={sessionStatus} sessionError={sessionError} retrySession={() => setSessionRetry(value => value + 1)} />} />
           <Route path="/catalog" element={<Page component={Catalog} />} />
           <Route path="/product/:id" element={<Page component={Product} kind="product" />} />
           <Route path="/gallery" element={<Page component={Gallery} />} />
